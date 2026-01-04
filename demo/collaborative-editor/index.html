@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RGA 协同编辑器演示</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        .controls {
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+        }
+
+        .user-avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .editors-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            min-height: 600px;
+        }
+
+        .editor-panel {
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            overflow: hidden;
+            background: white;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            background: #f8f9fa;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e1e5e9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-status {
+            font-size: 12px;
+            color: #666;
+            padding: 4px 8px;
+            background: #e3f2fd;
+            border-radius: 12px;
+        }
+
+        .panel-status.connected {
+            background: #e8f5e8;
+            color: #2e7d32;
+        }
+
+        .editor-container {
+            flex: 1;
+            padding: 0;
+        }
+
+        .editor-panel .editor {
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 0;
+            resize: none;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .users-panel {
+            padding: 20px;
+            border-top: 1px solid #eee;
+        }
+
+        .users-list {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .user-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: #f8f9fa;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+
+        .user-item.active {
+            background: #e3f2fd;
+            border: 1px solid #2196f3;
+        }
+
+        .status {
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .button-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .button-primary:hover {
+            background: #5a6fd8;
+        }
+
+        .button-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .button-secondary:hover {
+            background: #5a6268;
+        }
+
+        .cursor {
+            position: absolute;
+            width: 2px;
+            height: 20px;
+            background: #ff6b6b;
+            pointer-events: none;
+            animation: blink 1s infinite;
+        }
+
+        .cursor-label {
+            position: absolute;
+            top: -20px;
+            left: 0;
+            background: #ff6b6b;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        .demo-info {
+            background: #e3f2fd;
+            border: 1px solid #2196f3;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .demo-info h3 {
+            margin: 0 0 10px 0;
+            color: #1976d2;
+        }
+
+        .demo-info p {
+            margin: 0;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 RGA 协同编辑器演示</h1>
+            <p>基于CRDT的实时协同文本编辑</p>
+        </div>
+
+        <div class="demo-info">
+            <h3>演示说明</h3>
+            <p>这是一个4用户协同编辑器演示。每个区域代表一个独立的用户，编辑内容会实时同步到其他区域。</p>
+            <p><strong>测试方法：</strong>在任意编辑区域输入文本，观察其他区域是否实时同步显示。</p>
+        </div>
+
+        <div class="controls">
+            <button class="button button-primary" id="connectBtn">连接到对等节点</button>
+            <button class="button button-secondary" id="disconnectBtn">断开连接</button>
+            <button class="button button-secondary" id="clearBtn">清空编辑器</button>
+            
+            <div class="user-info">
+                <span>当前用户:</span>
+                <div class="user-avatar" id="userAvatar">U</div>
+                <span id="userName">用户1</span>
+            </div>
+        </div>
+
+        <div class="editors-grid">
+            <div class="editor-panel" id="panel1">
+                <div class="panel-header">
+                    <div class="user-info">
+                        <div class="user-avatar" id="userAvatar1">A</div>
+                        <span id="userName1">用户A</span>
+                    </div>
+                    <div class="panel-status" id="status1">未连接</div>
+                </div>
+                <div class="editor-container">
+                    <textarea class="editor" id="editor1" placeholder="用户A编辑区域..."></textarea>
+                </div>
+            </div>
+            
+            <div class="editor-panel" id="panel2">
+                <div class="panel-header">
+                    <div class="user-info">
+                        <div class="user-avatar" id="userAvatar2">B</div>
+                        <span id="userName2">用户B</span>
+                    </div>
+                    <div class="panel-status" id="status2">未连接</div>
+                </div>
+                <div class="editor-container">
+                    <textarea class="editor" id="editor2" placeholder="用户B编辑区域..."></textarea>
+                </div>
+            </div>
+            
+            <div class="editor-panel" id="panel3">
+                <div class="panel-header">
+                    <div class="user-info">
+                        <div class="user-avatar" id="userAvatar3">C</div>
+                        <span id="userName3">用户C</span>
+                    </div>
+                    <div class="panel-status" id="status3">未连接</div>
+                </div>
+                <div class="editor-container">
+                    <textarea class="editor" id="editor3" placeholder="用户C编辑区域..."></textarea>
+                </div>
+            </div>
+            
+            <div class="editor-panel" id="panel4">
+                <div class="panel-header">
+                    <div class="user-info">
+                        <div class="user-avatar" id="userAvatar4">D</div>
+                        <span id="userName4">用户D</span>
+                    </div>
+                    <div class="panel-status" id="status4">未连接</div>
+                </div>
+                <div class="editor-container">
+                    <textarea class="editor" id="editor4" placeholder="用户D编辑区域..."></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { CollaborativeDocument, NetworkSync } from '../../dist/index.js'
+        
+        // 编辑器实例管理
+        class EditorInstance {
+            constructor(id, name, color) {
+                this.id = id
+                this.name = name
+                this.color = color
+                this.userId = `user_${id}`
+                this.document = new CollaborativeDocument('demo-doc', this.userId)
+                this.networkSync = new NetworkSync(this.document, this.userId)
+                this.isLocalOperation = false
+                
+                this.setupUI()
+                this.setupEventListeners()
+            }
+            
+            setupUI() {
+                document.getElementById(`userName${this.id}`).textContent = this.name
+                document.getElementById(`userAvatar${this.id}`).textContent = this.name.charAt(0)
+                document.getElementById(`userAvatar${this.id}`).style.background = this.color
+            }
+            
+            setupEventListeners() {
+                const editor = document.getElementById(`editor${this.id}`)
+                
+                editor.addEventListener('input', (e) => this.handleInput(e))
+                editor.addEventListener('keydown', (e) => this.handleKeyDown(e))
+                editor.addEventListener('keyup', () => this.updateCursorPosition())
+                editor.addEventListener('click', () => this.updateCursorPosition())
+                
+                document.addEventListener('selectionchange', () => {
+                    if (document.activeElement === editor) {
+                        this.updateCursorPosition()
+                    }
+                })
+                
+                this.document.on('remote-operation', (op) => this.handleRemoteOperation(op))
+                this.document.on('cursor-move', (cursor) => this.handleRemoteCursor(cursor))
+                this.document.on('user-join', (user) => this.handleUserJoin(user))
+                this.document.on('user-leave', (userId) => this.handleUserLeave(userId))
+            }
+            
+            handleInput(event) {
+                if (this.isLocalOperation) return
+                
+                const editor = event.target
+                const content = editor.value
+                const currentContent = this.document.getContent()
+                
+                // 简单的文本同步：直接将整个内容同步到文档
+                if (content !== currentContent) {
+                    // 清空当前内容
+                    if (currentContent.length > 0) {
+                        this.document.delete(0, currentContent.length, this.userId)
+                    }
+                    // 插入新内容
+                    if (content.length > 0) {
+                        this.document.insert(0, content, this.userId)
+                    }
+                }
+            }
+            
+            handleKeyDown(event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault()
+                    const editor = event.target
+                    const position = editor.selectionStart
+                    this.document.insert(position, '\n', this.userId)
+                    this.isLocalOperation = true
+                    editor.value = this.document.getContent()
+                    this.isLocalOperation = false
+                }
+            }
+            
+            updateCursorPosition() {
+                const editor = document.getElementById(`editor${this.id}`)
+                const position = editor.selectionStart
+                this.document.updateCursor(this.userId, position)
+            }
+            
+            handleRemoteOperation(operation) {
+                if (operation.userId !== this.userId) {
+                    this.isLocalOperation = true
+                    const editor = document.getElementById(`editor${this.id}`)
+                    editor.value = this.document.getContent()
+                    this.isLocalOperation = false
+                    this.showNotification(`用户 ${operation.userId.substr(-4)} ${operation.type === 'insert' ? '插入' : '删除'}了文本`)
+                }
+            }
+            
+            handleRemoteCursor(cursor) {
+                if (cursor.userId !== this.userId) {
+                    console.log(`Editor ${this.id}: Remote cursor`, cursor)
+                }
+            }
+            
+            handleUserJoin(user) {
+                this.showNotification(`${user.name} 加入了编辑`)
+                this.updateStatus('connected')
+            }
+            
+            handleUserLeave(userId) {
+                this.showNotification(`用户 ${userId.substr(-4)} 离开了编辑`)
+            }
+            
+            showNotification(message) {
+                console.log(`Editor ${this.id}: ${message}`)
+            }
+            
+            updateStatus(status) {
+                const statusEl = document.getElementById(`status${this.id}`)
+                statusEl.textContent = status === 'connected' ? '已连接' : '未连接'
+                statusEl.className = status === 'connected' ? 'panel-status connected' : 'panel-status'
+            }
+            
+            clear() {
+                const content = this.document.getContent()
+                if (content.length > 0) {
+                    this.document.delete(0, content.length, this.userId)
+                    this.isLocalOperation = true
+                    document.getElementById(`editor${this.id}`).value = ''
+                    this.isLocalOperation = false
+                }
+            }
+            
+            connectTo(otherInstances) {
+                otherInstances.forEach(instance => {
+                    if (instance.id !== this.id) {
+                        this.networkSync.connectToPeer(instance.networkSync)
+                    }
+                })
+            }
+        }
+
+        // 初始化4个编辑器实例
+        const instances = [
+            new EditorInstance('1', '用户A', '#FF6B6B'),
+            new EditorInstance('2', '用户B', '#4ECDC4'),
+            new EditorInstance('3', '用户C', '#45B7D1'),
+            new EditorInstance('4', '用户D', '#96CEB4')
+        ]
+
+        // 设置按钮事件
+        function setupButtonEvents() {
+            document.getElementById('connectBtn').addEventListener('click', () => {
+                // 连接所有实例
+                for (let i = 0; i < instances.length; i++) {
+                    instances[i].connectTo(instances)
+                }
+                instances.forEach(instance => instance.updateStatus('connected'))
+                console.log('所有编辑器已连接')
+            })
+            
+            document.getElementById('disconnectBtn').addEventListener('click', () => {
+                instances.forEach(instance => {
+                    instance.networkSync.getConnectedPeers().forEach(peerId => {
+                        instance.networkSync.disconnectFromPeer(peerId)
+                    })
+                    instance.updateStatus('disconnected')
+                })
+                console.log('所有编辑器已断开连接')
+            })
+            
+            document.getElementById('clearBtn').addEventListener('click', () => {
+                instances.forEach(instance => instance.clear())
+                console.log('所有编辑器已清空')
+            })
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            setupButtonEvents()
+            // 自动连接
+            setTimeout(() => {
+                document.getElementById('connectBtn').click()
+            }, 500)
+        })
+    </script>
+</body>
+</html>
